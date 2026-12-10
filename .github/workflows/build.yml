@@ -36,33 +36,25 @@ jobs:
           mkdir project
           unzip AutoScreenTranslator_GitHubBuild.zip -d project
 
-      - name: Fix JVM target compatibility
+      - name: Configure JVM targets
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
+          cat >> project/app/build.gradle.kts <<'EOF'
 
-          p = Path("project/app/build.gradle.kts")
-          s = p.read_text()
-
-          marker = "    compileSdk = 35\n"
-          fix = """    compileSdk = 35
-
+          // Enforce Java and Kotlin JVM target 17.
+          android {
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
               }
-
               kotlinOptions {
                   jvmTarget = "17"
               }
-          """
+          }
+          EOF
 
-          if "jvmTarget = \\"17\\"" not in s:
-              if marker not in s:
-                  raise SystemExit("Could not find compileSdk marker")
-              s = s.replace(marker, fix, 1)
-              p.write_text(s)
-          PY
+      - name: Verify Gradle configuration
+        run: |
+          cat project/app/build.gradle.kts
 
       - name: Build APK
         run: |
@@ -74,5 +66,6 @@ jobs:
         with:
           name: AutoScreenTranslator-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           retention-days: 7
           
