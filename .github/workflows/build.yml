@@ -26,15 +26,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check Android SDK
-        run: |
-          echo "Android SDK:"
-          ls "$ANDROID_HOME"
-          echo "Installed platforms:"
-          ls "$ANDROID_HOME/platforms"
-          echo "Installed build tools:"
-          ls "$ANDROID_HOME/build-tools"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -44,6 +35,34 @@ jobs:
         run: |
           mkdir project
           unzip AutoScreenTranslator_GitHubBuild.zip -d project
+
+      - name: Fix JVM target compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("project/app/build.gradle.kts")
+          s = p.read_text()
+
+          marker = "    compileSdk = 35\n"
+          fix = """    compileSdk = 35
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """
+
+          if "jvmTarget = \\"17\\"" not in s:
+              if marker not in s:
+                  raise SystemExit("Could not find compileSdk marker")
+              s = s.replace(marker, fix, 1)
+              p.write_text(s)
+          PY
 
       - name: Build APK
         run: |
